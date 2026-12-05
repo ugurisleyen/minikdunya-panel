@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stüdyo · Yönetim Paneli</title>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#14234a;--navy2:#2b3f73;--line:#e3e7ef;--soft:#f6f8fb;--ok:#1f7a4d;--okbg:#e6f4ec;--bad:#b3261e;--badbg:#fbe9e7;--warn:#9a6700;--warnbg:#fff4d6;--q:#2b4fb3;--qbg:#e8eefc;--mut:#6b7591}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,sans-serif;color:var(--navy);background:#fff}
+header{display:flex;align-items:center;gap:14px;padding:12px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:5;flex-wrap:wrap}
+header b{font-size:16px;letter-spacing:.5px}nav{display:flex;gap:4px}
+nav button,.btn{border:1px solid var(--line);background:#fff;color:var(--navy);padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit;white-space:nowrap}
+nav button.on,.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}.btn:disabled{opacity:.4;cursor:default}
+.btn.sm{padding:4px 9px;font-size:13px}.btn.danger{color:var(--bad)}
+main{padding:18px 24px;max-width:1360px;margin:auto}.sp{flex:1}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+textarea,input,select{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;color:var(--navy);background:#fff}
+textarea{width:100%;resize:vertical;min-height:110px}.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;cursor:pointer;font:inherit;font-size:13px}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}.chip span{opacity:.7;margin-left:4px}
+.lbl{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.l-published{background:var(--okbg);color:var(--ok)}.l-approved{background:var(--qbg);color:var(--q)}.l-publishing{background:var(--warnbg);color:var(--warn)}
+.l-failed{background:var(--badbg);color:var(--bad)}.l-draft{background:var(--soft);color:var(--mut)}.l-canceled{background:var(--soft);color:#aab}
+.muted{color:var(--mut);font-size:12px}.err{color:var(--bad);font-size:12px}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:600;background:var(--soft);font-size:13px;cursor:default}th[data-s]{cursor:pointer}tr.r:hover{background:#fafbfd}
+.pl{font-size:11px;padding:2px 6px;border-radius:5px;border:1px solid var(--line)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}.kpi div{border:1px solid var(--line);border-radius:10px;padding:12px}.kpi b{font-size:22px;display:block}
+.up{color:var(--ok)}.down{color:var(--bad)}
+/* Takvim */
+.calwrap{display:grid;grid-template-columns:1fr 240px;gap:14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.cal .h{background:var(--soft);font-weight:600;font-size:12px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.day{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-height:112px;padding:5px;font-size:12px}
+.day.out{background:#fbfcfe;color:#b4bacb}.day.today{box-shadow:inset 0 0 0 2px var(--q)}.day.over{background:var(--qbg)}
+.day .n{font-weight:600;margin-bottom:3px;display:flex;justify-content:space-between}
+.ev{padding:3px 5px;border-radius:5px;margin-bottom:3px;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ev[draggable=true]{cursor:grab}
+.side{border:1px solid var(--line);border-radius:10px;padding:10px;max-height:78vh;overflow:auto}.side .ev{background:var(--soft)}
+/* Çekmece */
+#drawer{position:fixed;top:0;right:0;width:min(520px,100vw);height:100vh;background:#fff;border-left:1px solid var(--line);box-shadow:-8px 0 30px rgba(20,35,74,.08);transform:translateX(105%);transition:transform .2s;z-index:20;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+#drawer.open{transform:none}#shade{position:fixed;inset:0;background:rgba(20,35,74,.18);display:none;z-index:15}#shade.open{display:block}
+#login{max-width:340px;margin:12vh auto;display:flex;flex-direction:column;gap:10px}
+#toast{position:fixed;bottom:20px;right:20px;background:var(--navy);color:#fff;padding:10px 14px;border-radius:8px;display:none;z-index:30}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}.card h3{margin:0 0 8px;font-size:15px}
+.bars{display:flex;align-items:flex-end;gap:6px;height:90px}.bars div{flex:1;background:var(--qbg);border-radius:4px 4px 0 0;position:relative}.bars div span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--mut)}
+@media(max-width:900px){.calwrap{grid-template-columns:1fr}.hide-sm{display:none}}
+/* Telefon */
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* Stüdyo */
+.st-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}.st-head .sp{flex:1}
+#chat{border:1px solid var(--line);border-radius:12px;padding:12px;height:calc(100vh - 250px);min-height:320px;overflow:auto;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.msg{max-width:82%;padding:9px 12px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word;line-height:1.45}
+.msg.user{align-self:flex-end;background:var(--navy);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.status{align-self:flex-start;color:var(--mut);font-style:italic;background:none;padding:2px 4px}
+.msg.error{align-self:flex-start;background:var(--badbg);color:var(--bad)}
+.msg.video{align-self:flex-start;background:#fff;border:1px solid var(--line);padding:8px}
+.msg.video video{display:block;width:min(300px,70vw);aspect-ratio:9/16;border-radius:8px;background:#000;margin:6px 0}
+.msg time{display:block;font-size:11px;opacity:.6;margin-top:3px}
+#stf{display:flex;gap:8px;margin-top:8px}#stf textarea{flex:1;font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;resize:none}
+@media(max-width:640px){
+#chat{height:calc(100dvh - 230px)}.msg{max-width:92%}
+  body{font-size:15px}
+  header{padding:10px 12px;gap:8px}header b{font-size:15px}#acct{display:none}
+  nav{order:3;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}nav::-webkit-scrollbar{display:none}
+  nav button{padding:8px 12px;flex:0 0 auto}
+  main{padding:12px}
+  .bar{gap:6px}.bar .sp{display:none}
+  #fq{width:100%!important;flex:1 1 100%}#fpl{flex:1 1 100%}
+  input[type=date]{flex:1 1 40%;min-width:0}
+  .bar>.btn,.bar>label.btn{flex:1 1 auto;text-align:center}
+  #bulkbar .btn{flex:1 1 calc(50% - 6px);white-space:normal}
+  textarea,input,select{font-size:16px} /* iOS zoom önleme */
+  td,th{padding:7px 5px;font-size:13px}
+  /* Gönderi listesi: satırlar kart olur */
+  #list{display:block}#list tr{display:grid;grid-template-columns:30px 1fr auto;column-gap:8px;row-gap:4px;padding:10px 4px;border-bottom:1px solid var(--line)}
+  #list td{border:0;padding:0}#list td:nth-child(1){grid-row:1/4;padding-top:2px}
+  #list td:nth-child(2){grid-column:2/4;font-size:14px;word-break:normal;overflow-wrap:anywhere}
+  #list td:nth-child(3){grid-column:2;grid-row:2}#list td:nth-child(4){grid-column:2;grid-row:3}
+  #list td.hide-sm{display:none}#list td:last-child{grid-column:3;grid-row:2/4;align-self:center}
+  table:has(#list) thead tr{display:flex;align-items:center}table:has(#list) thead th:not(:first-child){display:none}
+  table:has(#list){display:block}table:has(#list) thead{display:block}
+  #stats,#slots,#logs{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+  #logs td:last-child{white-space:normal;min-width:220px}
+  .kpi{grid-template-columns:repeat(2,1fr);gap:8px}.kpi div{padding:10px}.kpi b{font-size:19px}
+  .cal{grid-template-columns:repeat(7,minmax(0,1fr))}.calwrap>*{min-width:0}
+  .cal .h{padding:4px 2px;font-size:11px;text-align:center;overflow:hidden}
+  .day{min-height:68px;padding:3px;font-size:10px}.ev{padding:2px 3px;font-size:10px}
+  .side{max-height:none}
+  #drawer{width:100vw;padding:14px}
+  #toast{left:12px;right:12px;bottom:12px;text-align:center}
+  #login{margin:8vh 16px}
+  .card{padding:12px}
+}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h2>Stüdyo Yönetim Paneli</h2>
+  <input id="em" type="email" placeholder="E-posta"><input id="pw" type="password" placeholder="Şifre">
+  <button class="btn pri" onclick="login()">Giriş</button><div id="lerr" class="err"></div>
+</div>
+<div id="app" hidden>
+<header><select id="prj" title="Proje" onchange="setPrj(this.value)" style="font-weight:700;font-size:15px;border-width:2px"></select><button class="btn sm" onclick="newPrj()" title="Yeni proje">＋</button>
+  <nav><button data-t="studio">Stüdyo</button><button data-t="posts" class="on">Gönderiler</button><button data-t="cal">Takvim</button><button data-t="stats">Performans</button><button data-t="growth">Büyüme</button><button data-t="plan">Planlama</button><button data-t="logs">Loglar</button></nav>
+  <span class="sp"></span><span id="acct" class="muted"></span>
+  <button class="btn sm" onclick="connect('tt_auth_url')">TikTok bağla</button><button class="btn sm" onclick="sb.auth.signOut().then(()=>location.reload())">Çıkış</button>
+</header>
+<main>
+  <!-- GÖNDERİLER -->
+  <section id="t-posts">
+    <div class="bar" id="chips"></div>
+    <div class="bar">
+      <select id="fpl" onchange="render()"><option value="">Tüm platformlar</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select>
+      <input id="fq" placeholder="Başlık / açıklamada ara" oninput="render()" style="width:220px">
+      <span class="muted">Tarih</span><input id="ffrom" type="date" onchange="render()"><span class="muted">–</span><input id="fto" type="date" onchange="render()">
+      <button class="btn sm" onclick="clearF()">Filtreleri temizle</button>
+      <span class="sp"></span>
+      <label class="btn sm">Video yükle (≤50 MB MP4)<input type="file" accept="video/mp4" multiple hidden onchange="uploadFiles(this.files)"></label>
+    </div>
+    <div class="bar" id="bulkbar" style="background:var(--soft);padding:8px;border-radius:8px">
+      <span class="muted" id="selc">0 seçili</span>
+      <button class="btn sm" onclick="bulkSlots()">Seçilenleri boş slotlara yerleştir</button>
+      <button class="btn sm" onclick="bulk('approve')">Onayla (sıraya al)</button>
+      <button class="btn sm" onclick="bulk('draft')">Taslağa çek</button>
+      <button class="btn sm danger" onclick="bulk('cancel')">İptal</button>
+    </div>
+    <table><thead><tr><th style="width:28px"><input type="checkbox" id="all"></th><th data-s="title">Video</th><th>Platform</th><th data-s="when">Durum / Tarih</th><th class="hide-sm" data-s="views">İzlenme</th><th class="hide-sm">Etkileşim</th><th></th></tr></thead><tbody id="list"></tbody></table>
+    <div id="empty" class="muted" style="padding:20px;text-align:center" hidden>Bu filtreye uyan gönderi yok.</div>
+  </section>
+
+  <!-- TAKVİM -->
+  <section id="t-cal" hidden>
+    <div class="bar"><button class="btn sm" onclick="mo--;renderCal()">‹</button><b id="mol" style="min-width:150px;text-align:center"></b><button class="btn sm" onclick="mo++;renderCal()">›</button><button class="btn sm" onclick="mo=0;renderCal()">Bugün</button>
+      <span class="sp"></span><span class="muted">Sürükle-bırak: gönderiyi başka güne taşı (saat korunur). Soldaki taslağı bir güne bırakınca o günün ilk boş slotuna yerleşir.</span></div>
+    <div class="calwrap"><div class="cal" id="cal"></div><div class="side"><b>Tarihsiz taslaklar</b><div id="unsched" style="margin-top:8px"></div></div></div>
+  </section>
+
+  <!-- PERFORMANS -->
+  <section id="t-stats" hidden>
+    <div class="bar"><button class="btn sm pri" onclick="pullMetrics(this)">İstatistikleri şimdi çek</button><span class="muted" id="statsAt"></span></div>
+    <div class="kpi" id="akpi"></div>
+    <div class="card"><h3>Takipçi (son 30 gün)</h3><div id="fchart" class="muted">Henüz veri yok; günlük otomatik çekiliyor.</div></div>
+    <div class="kpi" id="kpi"></div>
+    <div class="card"><h3>Gönderiler</h3><table id="stats"></table></div>
+  </section>
+
+  <!-- PLANLAMA -->
+  <section id="t-plan" hidden>
+    <div class="card"><h3>Yayın saatleri (İstanbul)</h3>
+      <div class="row">Aktif slotlar: <b id="curSlots"></b></div>
+      <div class="row" style="margin-top:8px"><span>Günde</span><input id="perDay" type="number" min="1" max="5" style="width:64px"><span>gönderi</span>
+        <span style="margin-left:14px">Aday saatler</span><input id="cands" style="width:340px" placeholder="12:00, 16:00, 20:00">
+        <label class="row"><input type="checkbox" id="auto" style="width:auto"> Haftalık otomatik yeniden planla (Pzt 03:30)</label>
+        <button class="btn sm" onclick="saveSettings()">Kaydet</button></div>
+      <p class="muted">Sistem her slotun ortalama izlenmesini takip eder. Bir slotta en az 3 gönderi birikince en iyi saatler seçilir; haftada bir gün son slotta aday saat denenir. Uzun (45 sn) videolar 20:00 slotuna, kısa videolar diğer slotlara yerleşir. Veri azken araştırma sırası kullanılır.</p>
+      <div class="row"><button class="btn sm" onclick="doReplan(true)">Önizle</button><button class="btn sm pri" onclick="doReplan(false)">Sıradakileri yeniden planla</button><label class="row"><input type="checkbox" id="rToday" checked style="width:auto"> Bugünden başla</label></div>
+      <div id="replanOut" style="margin-top:10px"></div>
+    </div>
+    <div class="card"><h3>Saat dilimine göre performans (Instagram, 90 gün)</h3><div id="slotbars"></div><table id="slots" style="margin-top:26px"></table></div>
+  </section>
+
+  <!-- BÜYÜME -->
+  <section id="t-growth" hidden>
+    <div class="kpi" id="gkpi"></div>
+    <div class="card"><h3>Karma: hedef / sıradaki 30 gün</h3><div id="gmix"></div><p class="muted">Format: S 15–20 sn · O 25–30 sn · U 45 sn. Kategori: Ş şaşırtıcı · K karşılaştırma · T teknik · L lüks. Hedefler her pazartesi 72 saatlik sonuçlara göre en çok ±10 puan kayar.</p></div>
+    <div class="card"><h3>24 / 72 saat sonuçları</h3><table id="gwin"></table></div>
+    <div class="card"><h3>Viral açılardan fikirler (3× kuralı)</h3><table id="gideas"></table></div>
+  </section>
+
+  <section id="t-logs" hidden><table id="logs"></table></section>
+  <!-- STÜDYO: Claude ile sohbet -->
+  <section id="t-studio" hidden>
+    <div class="st-head"><b>Stüdyo</b><span id="agent" class="lbl">ajan ?</span><span class="sp"></span><button class="btn sm" onclick="stSend('/yeni')">Yeni sohbet</button><button class="btn sm" onclick="stSend('/dur')">Dur</button></div>
+    <div id="chat"></div>
+    <form id="stf" onsubmit="event.preventDefault();stSend()"><textarea id="stm" rows="2" placeholder="Örn: sıradaki videoyu yap"></textarea><button class="btn pri">Gönder</button></form>
+  </section>
+</main>
+</div>
+<div id="shade" onclick="closeD()"></div>
+<aside id="drawer"></aside>
+<div id="toast"></div>
+<script>
+const TZ='Europe/Istanbul', sb=supabase.createClient(CONFIG.url, CONFIG.anonKey);
+// ---- Çoklu proje: proje tablolarına yapılan tüm sorgular seçili projeyle süzülür ----
+let PRJ=localStorage.getItem('prj')||'minikdunya', PROJECTS=[];
+const PT=new Set(['posts','videos','accounts','settings','account_stats','logs','studio_messages','ideas','post_windows','viral_posts','slot_performance']);
+const _from=sb.from.bind(sb);
+sb.from=t=>{const q=_from(t);if(!PT.has(t))return q;const add=o=>Array.isArray(o)?o.map(x=>({...x,project:PRJ})):{...o,project:PRJ};
+  return{select:(...a)=>q.select(...a).eq('project',PRJ),update:(o,...a)=>q.update(o,...a).eq('project',PRJ),delete:(...a)=>q.delete(...a).eq('project',PRJ),
+    insert:(o,opt)=>q.insert(add(o),opt),upsert:(o,opt)=>q.upsert(add(o),{...(t==='settings'?{onConflict:'project,key'}:{}),...opt})}};
+async function loadPrj(){
+  const {data}=await _from('projects').select('*').order('created_at');PROJECTS=data||[];
+  if(!PROJECTS.find(p=>p.id===PRJ))PRJ=PROJECTS[0]?.id||'minikdunya';
+  $('#prj').innerHTML=PROJECTS.map(p=>`<option value="${p.id}" ${p.id===PRJ?'selected':''}>${esc(p.name)}${p.active?'':' (pasif)'}</option>`).join('');
+  const cur=PROJECTS.find(p=>p.id===PRJ);document.title=(cur?.name||'Stüdyo')+' · Yönetim Paneli';
+  document.documentElement.style.setProperty('--navy',cur?.color||'#14234a');
+}
+function setPrj(id){localStorage.setItem('prj',id);location.reload()}
+async function newPrj(){
+  const name=prompt('Yeni proje adı (ör. Mutfak101):');if(!name)return;
+  const id=(prompt('Kısa kimlik (küçük harf, tire):',name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''))||'').trim();if(!id)return;
+  const handle=prompt('Hesap adı (ör. @mutfak101):')||null,topic=prompt('Konu (ör. mutfak kültürü):')||null,up=prompt('Upload-Post profil adı (Instagram):')||null;
+  const {error}=await sb.rpc('create_project',{p_id:id,p_name:name,p_handle:handle,p_topic:topic,p_uploadpost_user:up});
+  if(error)return toast(error.message);setPrj(id);
+}
+let posts=[], metrics={}, settings={}, sel=new Set(), mo=0, fst='', sortK='when', sortD=1;
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._);t._=setTimeout(()=>t.style.display='none',3500)};
+const fmt=d=>d?new Date(d).toLocaleString('tr-TR',{timeZone:TZ,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const nf=n=>n==null?'—':Number(n).toLocaleString('tr-TR');
+// İstanbul sabit UTC+3
+const loc=d=>d?new Date(new Date(d).getTime()+3*3600e3).toISOString().slice(0,16):'';
+const fromLoc=v=>v?new Date(v+':00+03:00').toISOString():null;
+const ST={draft:'TASLAK',approved:'SIRADA',publishing:'YAYINLANIYOR',published:'PAYLAŞILDI',failed:'HATA',canceled:'İPTAL'};
+const label=p=>{const w=p.status==='published'?p.published_at:p.scheduled_at;return `<span class="lbl l-${p.status}">${ST[p.status]}${w&&p.status!=='draft'&&p.status!=='canceled'?' · '+fmt(w):''}</span>${p.status==='draft'&&p.scheduled_at?` <span class="muted">${fmt(p.scheduled_at)} (onaysız)</span>`:''}`};
+const editable=p=>['draft','approved','failed'].includes(p.status);
+const slots=()=>JSON.parse(settings.ig_slots||'["12:00","16:00","20:00"]');
+
+async function login(){const {error}=await sb.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});error?$('#lerr').textContent=error.message:start()}
+async function api(body){const {data,error}=await sb.functions.invoke('api',{body:{project:PRJ,...body}});if(error){const m=(await error.context?.json?.().catch(()=>null))?.error||error.message;toast('Hata: '+m);throw error}return data}
+async function connect(a){const {url}=await api({action:a});window.open(url,'_blank')}
+
+/* ---------- TikTok paylaşım ayarları (TikTok Content Sharing Guidelines) ---------- */
+let tt=null;const PRIV={PUBLIC_TO_EVERYONE:'Herkes',MUTUAL_FOLLOW_FRIENDS:'Arkadaşlar',FOLLOWER_OF_CREATOR:'Takipçiler',SELF_ONLY:'Sadece ben'};
+async function loadTT(){try{tt=await api({action:'tt_creator'})}catch{tt=false}}
+function ttBlock(p,ed){const o=p.tiktok_opts||{},d=ed?'':'disabled';if(!tt)return '<div class="err">TikTok hesap bilgisi alınamadı</div>';
+  const cb=(k,l,dis)=>`<label class="row" style="gap:4px"><input type="checkbox" style="width:auto" data-tt="${k}" ${o[k]?'checked':''} ${dis||!ed?'disabled':''}>${l}</label>`;
+  return `<div style="border:1px solid var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px">
+   <div class="row"><img src="${esc(tt.creator_avatar_url)}" style="width:22px;height:22px;border-radius:50%"><b>${esc(tt.creator_nickname)}</b><span class="muted">hesabına paylaşılacak</span></div>
+   <select data-tt="privacy_level" ${d}><option value="">Kimler izleyebilir? (seç)</option>${(tt.privacy_level_options||[]).map(x=>`<option value="${x}" ${o.privacy_level===x?'selected':''} ${o.brand_content&&x==='SELF_ONLY'?'disabled':''}>${PRIV[x]||x}</option>`).join('')}</select>
+   <div class="row">${cb('allow_comment','Yorum',tt.comment_disabled)}${cb('allow_duet','Duet',tt.duet_disabled)}${cb('allow_stitch','Stitch',tt.stitch_disabled)}</div>
+   ${cb('commercial','Bu içerik bir markayı, ürünü veya hizmeti tanıtıyor')}
+   <div class="row" style="padding-left:18px;${o.commercial?'':'display:none'}" data-ttc>${cb('brand_organic','Kendi markam')}${cb('brand_content','Marka iş birliği (ücretli ortaklık)')}</div>
+   <div class="muted" data-ttl>${o.brand_content?"Paylaşarak TikTok'un <a href='https://www.tiktok.com/legal/page/global/bc-policy/en' target=_blank>Markalı İçerik Politikası</a> ve <a href='https://www.tiktok.com/legal/page/global/music-usage-confirmation/en' target=_blank>Müzik Kullanım Onayı</a>'nı kabul etmiş olursun.":"Paylaşarak TikTok'un <a href='https://www.tiktok.com/legal/page/global/music-usage-confirmation/en' target=_blank>Müzik Kullanım Onayı</a>'nı kabul etmiş olursun."}</div>
+   ${o.brand_organic&&!o.brand_content?'<div class="muted">Etiket: "Promotional content"</div>':o.brand_content?'<div class="muted">Etiket: "Paid partnership"</div>':''}
+   ${tt.max_video_post_duration_sec&&p.videos?.duration_s>tt.max_video_post_duration_sec?'<div class="err">Video bu hesabın süre sınırını aşıyor</div>':''}</div>`}
+function ttVals(el){const g=k=>el.querySelector(`[data-tt=${k}]`);if(!g('privacy_level'))return null;const c=g('commercial').checked;
+  return {privacy_level:g('privacy_level').value||null,allow_comment:g('allow_comment').checked,allow_duet:g('allow_duet').checked,allow_stitch:g('allow_stitch').checked,commercial:c,brand_organic:c&&g('brand_organic').checked,brand_content:c&&g('brand_content').checked}}
+function ttCheck(v){if(v.platform!=='tiktok')return '';const o=v.tiktok_opts;if(!o)return 'TikTok hesap bilgisi yok';if(!o.privacy_level)return 'TikTok: kimlerin izleyebileceğini seç';
+  if(o.commercial&&!o.brand_organic&&!o.brand_content)return 'TikTok: ticari içerik türünü seç';if(o.brand_content&&o.privacy_level==='SELF_ONLY')return 'Marka iş birliği içeriği "Sadece ben" olamaz';return ''}
+document.addEventListener('change',e=>{const k=e.target.dataset?.tt;if(!k||k==='privacy_level')return;const card=$('#drawer');
+  if(k==='commercial')card.querySelector('[data-ttc]').style.display=e.target.checked?'':'none';
+  const bc=card.querySelector('[data-tt=brand_content]').checked&&card.querySelector('[data-tt=commercial]').checked;card.querySelector('[data-ttl]').innerHTML=bc?"Paylaşarak TikTok'un Markalı İçerik Politikası ve Müzik Kullanım Onayı'nı kabul etmiş olursun.":"Paylaşarak TikTok'un Müzik Kullanım Onayı'nı kabul etmiş olursun.";
+  const so=card.querySelector('[data-tt=privacy_level] option[value=SELF_ONLY]');if(so){so.disabled=bc;if(bc&&so.selected)so.parentElement.value=''}});
+
+/* ---------- Veri ---------- */
+async function load(){
+  const [p,m,a,s]=await Promise.all([
+    sb.from('posts').select('*,videos(title,storage_path,duration_s,size_bytes,category,format,hook)'),
+    sb.from('latest_metrics').select('*'), sb.from('accounts').select('platform,username'), sb.from('settings').select('*')]);
+  posts=p.data||[]; metrics=Object.fromEntries((m.data||[]).map(x=>[x.post_id,x])); settings=Object.fromEntries((s.data||[]).map(x=>[x.key,x.value]));
+  const tk=(a.data||[]).find(y=>y.platform==='tiktok');$('#acct').textContent=`IG: Upload-Post · TikTok: ${tk?tk.username||'bağlı':'bağlı değil'}`;
+  render();renderCal();
+  if(!$('#t-stats').hidden)renderStats();if(!$('#t-plan').hidden)renderPlan();
+}
+const when=p=>new Date(p.status==='published'?p.published_at:p.scheduled_at||0).getTime()||9e15;
+
+/* ---------- Gönderiler ---------- */
+function filtered(ignoreStatus){
+  const pl=$('#fpl').value,q=$('#fq').value.toLowerCase(),fr=$('#ffrom').value,to=$('#fto').value;
+  return posts.filter(p=>(ignoreStatus||!fst||p.status===fst)&&(!pl||p.platform===pl)
+    &&(!q||(p.videos?.title+' '+p.caption).toLowerCase().includes(q))
+    &&(!fr||loc(p.published_at||p.scheduled_at).slice(0,10)>=fr)&&(!to||(loc(p.published_at||p.scheduled_at).slice(0,10)||'0')<=to));
+}
+function render(){
+  const base=filtered(true),cnt=s=>base.filter(p=>!s||p.status===s).length;
+  $('#chips').innerHTML=[['','Tümü'],['approved','Sırada'],['published','Paylaşıldı'],['draft','Taslak'],['failed','Hata'],['publishing','Yayınlanıyor'],['canceled','İptal']]
+    .map(([s,l])=>`<button class="chip ${fst===s?'on':''}" onclick="fst='${s}';render()">${l}<span>${cnt(s)}</span></button>`).join('');
+  const rows=filtered().sort((a,b)=>sortK==='title'?sortD*a.videos.title.localeCompare(b.videos.title,'tr'):sortK==='views'?sortD*((metrics[b.id]?.views||0)-(metrics[a.id]?.views||0)):sortD*(when(a)-when(b)));
+  $('#empty').hidden=rows.length>0;
+  $('#list').innerHTML=rows.map(p=>{const mt=metrics[p.id];return `<tr class="r">
+    <td><input type="checkbox" data-id="${p.id}" ${sel.has(p.id)?'checked':''}></td>
+    <td><b style="cursor:pointer" onclick="openD('${p.id}')">${esc(p.videos?.title)}</b>${fmtOf(p.videos)?` <span class="muted">${[fmtOf(p.videos),p.videos?.category].filter(Boolean).join(' · ')}</span>`:''}${p.last_error&&p.status==='failed'?`<div class="err">${esc(p.last_error).slice(0,120)}</div>`:''}</td>
+    <td><span class="pl">${p.platform==='tiktok'?'TikTok':'Instagram'}</span></td>
+    <td>${label(p)}</td>
+    <td class="hide-sm">${nf(mt?.views)}</td>
+    <td class="hide-sm muted">${mt?`♥ ${nf(mt.likes)} · 💬 ${nf(mt.comments)} · 🔖 ${nf(mt.saves)}`:''}</td>
+    <td style="text-align:right;white-space:nowrap"><button class="btn sm" onclick="openD('${p.id}')">Düzenle</button> <button class="btn sm" onclick="openVideo('${p.id}')">Video</button>${p.permalink?` <a class="btn sm" href="${esc(p.permalink)}" target="_blank">Gönderi ↗</a>`:''}</td></tr>`}).join('');
+  $('#list').querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.id):sel.delete(c.dataset.id);$('#selc').textContent=sel.size+' seçili'});
+  $('#selc').textContent=sel.size+' seçili';
+}
+$('#all').onchange=e=>{filtered().forEach(p=>e.target.checked?sel.add(p.id):sel.delete(p.id));render()};
+document.querySelectorAll('th[data-s]').forEach(th=>th.onclick=()=>{sortD=sortK===th.dataset.s?-sortD:1;sortK=th.dataset.s;render()});
+function clearF(){fst='';['#fq','#ffrom','#fto'].forEach(s=>$(s).value='');$('#fpl').value='';render()}
+async function openVideo(id){const p=posts.find(x=>x.id===id);const w=window.open('about:blank','_blank');const {data}=await sb.storage.from('videos').createSignedUrl(p.videos.storage_path,3600);w.location=data.signedUrl}
+
+/* ---------- Düzenleme çekmecesi ---------- */
+function openD(id){
+  const p=posts.find(x=>x.id===id),ed=editable(p),D=$('#drawer'),mt=metrics[p.id];
+  D.innerHTML=`<div class="row"><b style="flex:1;font-size:16px">${esc(p.videos?.title)}</b><button class="btn sm" onclick="closeD()">✕</button></div>
+    <div class="row">${label(p)}<span class="pl">${p.platform==='tiktok'?'TikTok':'Instagram'}</span><span class="muted">${p.videos?.duration_s?Math.round(p.videos.duration_s)+' sn':''}${p.attempts?' · deneme '+p.attempts:''}</span></div>
+    ${p.last_error&&p.status!=='published'?`<div class="err">${esc(p.last_error)}</div>`:''}
+    ${mt?`<div class="muted">👁 ${nf(mt.views)} · erişim ${nf(mt.reach)} · ♥ ${nf(mt.likes)} · 💬 ${nf(mt.comments)} · ↗ ${nf(mt.shares)} · 🔖 ${nf(mt.saves)}</div>`:''}
+    <label class="muted">Platform</label><select data-k="platform" ${p.status==='draft'?'':'disabled'}><option value="instagram" ${p.platform==='instagram'?'selected':''}>Instagram</option><option value="tiktok" ${p.platform==='tiktok'?'selected':''}>TikTok</option></select>
+    <label class="muted">Açıklama (2–3 paragraf, arada boş satır)</label><textarea data-k="caption" ${ed?'':'disabled'}>${esc(p.caption)}</textarea>
+    <label class="muted">Hashtagler (en altta ayrı blok)</label><textarea data-k="hashtags" style="min-height:50px" ${ed?'':'disabled'}>${esc(p.hashtags)}</textarea>
+    <div class="muted" id="cc"></div>
+    ${p.platform==='tiktok'?ttBlock(p,ed):''}
+    <label class="muted">Yayın zamanı (İstanbul)</label>
+    <div class="row"><input type="datetime-local" data-k="when" ${ed?'':'disabled'} value="${loc(p.scheduled_at)}">${ed?slots().map(s=>`<button class="btn sm" onclick="setSlot('${s}')">${s}</button>`).join(''):''}</div>
+    <div class="row" style="margin-top:6px">
+      ${ed?`<button class="btn sm" data-a="save">Kaydet</button>`:''}
+      ${p.status==='draft'||p.status==='failed'?`<button class="btn sm pri" data-a="approve">Onayla · sıraya al</button>`:''}
+      ${p.status==='approved'?`<button class="btn sm" data-a="unq">Sıradan çek (taslak)</button>`:''}
+      ${p.status==='approved'||p.status==='failed'?`<button class="btn sm" data-a="now">Şimdi yayınla</button>`:''}
+      ${p.status!=='canceled'?`<button class="btn sm" data-a="dup">Diğer platforma kopyala</button>`:''}
+      ${ed?`<button class="btn sm danger" data-a="cancel">İptal</button>`:''}
+      ${p.status==='canceled'?`<button class="btn sm" data-a="restore">Taslağa al</button>`:''}
+      <button class="btn sm" onclick="openVideo('${p.id}')">Videoyu aç</button>
+      ${p.permalink?`<a class="btn sm" href="${esc(p.permalink)}" target="_blank">Gönderiyi aç ↗</a>`:''}</div>`;
+  const cc=()=>{$('#cc').textContent=`${D.querySelector('[data-k=caption]').value.length+D.querySelector('[data-k=hashtags]').value.length+2}/2200 karakter`};cc();
+  D.querySelectorAll('textarea').forEach(t=>t.oninput=cc);
+  const vals=()=>({...(p.platform==='tiktok'?{tiktok_opts:ttVals(D)}:{}),platform:D.querySelector('[data-k=platform]').value,caption:D.querySelector('[data-k=caption]').value.trim(),hashtags:D.querySelector('[data-k=hashtags]').value.trim(),scheduled_at:fromLoc(D.querySelector('[data-k=when]').value)});
+  D.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await act(b.dataset.a,p,vals)}finally{b.disabled=false}});
+  D.classList.add('open');$('#shade').classList.add('open');
+}
+function setSlot(s){const i=$('#drawer [data-k=when]');const d=(i.value||loc(Date.now()+864e5)).slice(0,10);i.value=d+'T'+s}
+function closeD(){$('#drawer').classList.remove('open');$('#shade').classList.remove('open')}
+async function upd(id,o){const {error}=await sb.from('posts').update(o).eq('id',id);if(error){toast(error.code==='23505'?'Bu video bu platformda zaten sırada/paylaşılmış':error.message);throw error}}
+async function act(a,p,vals){
+  if(a==='save'){await upd(p.id,vals());toast('Kaydedildi')}
+  if(a==='approve'){const v=vals();if(!v.scheduled_at)return toast('Önce tarih/saat seç');const te=ttCheck(v);if(te)return toast(te);if(new Date(v.scheduled_at)<new Date())return toast('Geçmiş bir zaman seçildi');
+    if(!confirm(`"${p.videos.title}" ${fmt(v.scheduled_at)} tarihinde ${v.platform==='tiktok'?'TikTok':'Instagram'}'da CANLI yayınlanacak. Onaylıyor musun?`))return;
+    await upd(p.id,{...v,status:'approved',attempts:0,last_error:null});toast('Sıraya alındı')}
+  if(a==='unq'){await upd(p.id,{status:'draft'});toast('Taslağa çekildi')}
+  if(a==='now'){const te=ttCheck(vals());if(te)return toast(te);if(!confirm(`"${p.videos.title}" ŞİMDİ ${p.platform==='tiktok'?'TikTok':'Instagram'}'da canlı yayınlanacak. Emin misin?`))return;
+    if(p.status==='failed')await upd(p.id,{...vals()});const r=await api({action:'publish_now',post_id:p.id,attempts:p.attempts});toast(r.status==='published'?'Yayınlandı':r.status==='approved'?'Video işleniyor; birkaç dakika içinde yayınlanacak':'Hata: '+r.last_error)}
+  if(a==='cancel'){if(!confirm('İptal edilsin mi?'))return;await upd(p.id,{status:'canceled'})}
+  if(a==='dup'){const other=p.platform==='instagram'?'tiktok':'instagram';if(posts.some(x=>x.video_id===p.video_id&&x.platform===other&&x.status!=='canceled'))return toast('Bu platformda zaten var');
+    const {error}=await sb.from('posts').insert({video_id:p.video_id,platform:other,caption:p.caption,hashtags:p.hashtags});if(error)return toast(error.message);toast(other+' taslağı oluşturuldu')}
+  if(a==='restore')await upd(p.id,{status:'draft'});
+  closeD();load();
+}
+
+/* ---------- Toplu işlemler ---------- */
+function freeSlots(n,platform='instagram',startDay=1){
+  const taken=new Set(posts.filter(p=>p.platform===platform&&p.scheduled_at&&['approved','publishing','draft'].includes(p.status)).map(p=>loc(p.scheduled_at)));
+  const out=[],today=loc(Date.now()).slice(0,10);
+  for(let d=startDay;out.length<n&&d<400;d++){const day=new Date(new Date(today+'T00:00:00Z').getTime()+d*864e5).toISOString().slice(0,10);
+    for(const s of slots()){const k=day+'T'+s;if(!taken.has(k)&&out.length<n){out.push(k);taken.add(k)}}}
+  return out;
+}
+async function bulkSlots(){
+  const ps=posts.filter(p=>sel.has(p.id)&&['draft','failed'].includes(p.status));if(!ps.length)return toast('Taslak ya da hatalı gönderi seç');
+  const fs=freeSlots(ps.length);for(let i=0;i<ps.length;i++)await upd(ps[i].id,{scheduled_at:fromLoc(fs[i])});
+  toast(`${ps.length} gönderiye tarih verildi (taslak). Yayın için "Onayla" de.`);load();
+}
+async function bulk(a){
+  const ids=[...sel];if(!ids.length)return toast('Seçim yok');
+  if(a==='approve'){const ps=posts.filter(p=>ids.includes(p.id)&&['draft','failed'].includes(p.status));const bad=ps.filter(p=>!p.scheduled_at||new Date(p.scheduled_at)<new Date());
+    if(bad.length)return toast(`${bad.length} gönderinin geçerli tarihi yok (önce "boş slotlara yerleştir")`);
+    const tk=ps.find(p=>p.platform==='tiktok'&&ttCheck({platform:'tiktok',tiktok_opts:p.tiktok_opts}));if(tk)return toast('TikTok gönderilerini tek tek düzenleyip onayla');
+    if(!confirm(`${ps.length} gönderi belirlenen saatlerde CANLI yayınlanacak. Onaylıyor musun?`))return;
+    for(const p of ps)await upd(p.id,{status:'approved',attempts:0,last_error:null})}
+  if(a==='draft')await sb.from('posts').update({status:'draft'}).in('id',ids).in('status',['approved','failed','canceled']);
+  if(a==='cancel'){if(!confirm(`${ids.length} gönderi iptal edilsin mi?`))return;await sb.from('posts').update({status:'canceled'}).in('id',ids).in('status',['draft','approved','failed'])}
+  sel.clear();load();
+}
+async function uploadFiles(files){
+  for(const f of files){
+    if(f.size>50*1048576){toast(`${f.name}: 50 MB üstü — upload.mjs ile yükle`);continue}
+    const sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const path=`${PRJ==='minikdunya'?'':PRJ+'/'}${new Date().toISOString().slice(0,10)}/${sha.slice(0,12)}.mp4`;toast('Yükleniyor: '+f.name);
+    const up=await sb.storage.from('videos').upload(path,f,{contentType:'video/mp4'});if(up.error){toast(up.error.message);continue}
+    const dur=await new Promise(r=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>r(v.duration);v.src=URL.createObjectURL(f)});
+    const {data:v,error}=await sb.from('videos').insert({title:f.name.replace(/\.mp4$/i,''),storage_path:path,sha256:sha,duration_s:dur,size_bytes:f.size}).select().single();
+    if(error){toast(error.code==='23505'?f.name+' zaten yüklü':error.message);continue}
+    const {data:p}=await sb.from('posts').insert({video_id:v.id}).select().single();
+    await api({action:'caption',title:v.title,post_id:p.id}).catch(()=>{});
+  }
+  load();
+}
+
+/* ---------- Takvim (ay görünümü, sürükle-bırak) ---------- */
+function renderCal(){
+  const t=new Date(Date.now()+3*3600e3),y=t.getUTCFullYear(),m=t.getUTCMonth()+mo,first=new Date(Date.UTC(y,m,1)),mon=new Date(first.getTime()-((first.getUTCDay()+6)%7)*864e5);
+  $('#mol').textContent=first.toLocaleDateString('tr-TR',{timeZone:'UTC',month:'long',year:'numeric'});
+  const today=loc(Date.now()).slice(0,10),C=$('#cal');
+  let h=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(d=>`<div class="h">${d}</div>`).join('');
+  for(let i=0;i<42;i++){const d=new Date(mon.getTime()+i*864e5),key=d.toISOString().slice(0,10);if(i>=35&&d.getUTCMonth()!==first.getUTCMonth())break;
+    const evs=posts.filter(p=>p.status!=='canceled'&&loc(p.status==='published'?p.published_at:p.scheduled_at).slice(0,10)===key).sort((a,b)=>when(a)-when(b));
+    h+=`<div class="day ${d.getUTCMonth()!==first.getUTCMonth()?'out':''} ${key===today?'today':''}" data-day="${key}"><div class="n"><span>${d.getUTCDate()}</span><span class="muted">${evs.length?evs.length:''}</span></div>
+      ${evs.map(p=>`<div class="ev l-${p.status}" draggable="${editable(p)}" data-id="${p.id}" title="${esc(p.videos?.title)} — ${ST[p.status]}" onclick="openD('${p.id}')">${loc(p.status==='published'?p.published_at:p.scheduled_at).slice(11)} ${p.platform==='tiktok'?'♪':''}${esc(p.videos?.title)}</div>`).join('')}</div>`}
+  C.innerHTML=h;
+  $('#unsched').innerHTML=posts.filter(p=>p.status==='draft'&&!p.scheduled_at).map(p=>`<div class="ev" draggable="true" data-id="${p.id}" onclick="openD('${p.id}')">${p.platform==='tiktok'?'♪ ':''}${esc(p.videos?.title)}</div>`).join('')||'<div class="muted">Yok</div>';
+  document.querySelectorAll('.ev[draggable=true]').forEach(e=>e.ondragstart=ev=>ev.dataTransfer.setData('id',e.dataset.id));
+  C.querySelectorAll('.day').forEach(d=>{d.ondragover=e=>{e.preventDefault();d.classList.add('over')};d.ondragleave=()=>d.classList.remove('over');
+    d.ondrop=async e=>{e.preventDefault();d.classList.remove('over');const p=posts.find(x=>x.id===e.dataTransfer.getData('id'));if(!p)return;
+      let t=p.scheduled_at?loc(p.scheduled_at).slice(11):null;
+      if(!t){const used=new Set(posts.filter(x=>x.platform===p.platform&&x.scheduled_at&&loc(x.scheduled_at).slice(0,10)===d.dataset.day).map(x=>loc(x.scheduled_at).slice(11)));t=slots().find(s=>!used.has(s))||slots()[0]}
+      const iso=fromLoc(d.dataset.day+'T'+t);if(new Date(iso)<new Date())return toast('Geçmiş güne taşınamaz');
+      await upd(p.id,{scheduled_at:iso});toast(`${p.videos.title} → ${fmt(iso)}${p.status==='draft'?' (taslak)':''}`);load()}});
+}
+
+/* ---------- Performans ---------- */
+async function pullMetrics(b){b.disabled=true;try{const r=await api({action:'metrics'});toast(r.acct?.error?'Hesap istatistiği alınamadı: '+r.acct.error:'İstatistikler güncellendi');await load();renderStats()}finally{b.disabled=false}}
+async function renderStats(){
+  const {data:as}=await sb.from('account_stats').select('*').eq('platform','instagram').order('fetched_at',{ascending:true}).limit(400);
+  const last=as?.[as.length-1],wk=(as||[]).filter(x=>new Date(x.fetched_at)<Date.now()-6.5*864e5).pop();
+  const d=(k)=>last&&wk&&last[k]!=null&&wk[k]!=null?last[k]-wk[k]:null;
+  $('#statsAt').textContent=last?'Son çekim: '+fmt(last.fetched_at):'Hesap istatistiği henüz çekilmedi';
+  $('#akpi').innerHTML=[['Takipçi','followers'],['Erişim','reach'],['İzlenme','views'],['Etkileşen hesap','profile_views'],['Beğeni','likes'],['Kaydetme','saves']]
+    .map(([l,k])=>{const x=d(k);return `<div><span class="muted">${l}</span><b>${nf(last?.[k])}</b>${x!=null?`<span class="${x>=0?'up':'down'} muted">${x>=0?'+':''}${nf(x)} / 7 gün</span>`:''}</div>`}).join('');
+  const f=(as||[]).filter(x=>x.followers!=null&&new Date(x.fetched_at)>Date.now()-30*864e5);
+  if(f.length>1){const mn=Math.min(...f.map(x=>x.followers)),mx=Math.max(...f.map(x=>x.followers)),W=600,H=90;
+    const pts=f.map((x,i)=>`${(i/(f.length-1)*W).toFixed(1)},${(H-((x.followers-mn)/((mx-mn)||1))*(H-10)-5).toFixed(1)}`).join(' ');
+    $('#fchart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:100px"><polyline fill="none" stroke="#2b4fb3" stroke-width="2" points="${pts}"/></svg><div class="muted">${nf(mn)} → ${nf(f[f.length-1].followers)}</div>`}
+  const pub=posts.filter(p=>p.status==='published'),sum=k=>pub.reduce((s,p)=>s+(metrics[p.id]?.[k]||0),0);
+  $('#kpi').innerHTML=[['Paylaşılan',pub.length],['Toplam izlenme',sum('views')],['Ort. izlenme',pub.length?Math.round(sum('views')/pub.length):0],['Toplam etkileşim',sum('total_interactions')]].map(([k,v])=>`<div><span class="muted">${k}</span><b>${nf(v)}</b></div>`).join('');
+  $('#stats').innerHTML='<tr><th>Video</th><th>Platform</th><th>Paylaşım</th><th>İzlenme</th><th>Erişim</th><th>Beğeni</th><th>Yorum</th><th>Paylaşım</th><th>Kayıt</th></tr>'+pub.sort((a,b)=>(metrics[b.id]?.views||0)-(metrics[a.id]?.views||0)).map(p=>{const m=metrics[p.id]||{};return `<tr><td>${p.permalink?`<a href="${esc(p.permalink)}" target=_blank>${esc(p.videos?.title)}</a>`:esc(p.videos?.title)}</td><td><span class="pl">${p.platform==='tiktok'?'TikTok':'IG'}</span></td><td>${fmt(p.published_at)}</td>${['views','reach','likes','comments','shares','saves'].map(k=>`<td>${nf(m[k])}</td>`).join('')}</tr>`}).join('');
+}
+
+/* ---------- Büyüme ---------- */
+const FMT={S:'Kısa 15–20',O:'Orta 25–30',U:'Uzun 45'},CAT={'Ş':'Şaşırtıcı',K:'Karşılaştırma',T:'Teknik',L:'Lüks'};
+const fmtOf=v=>v?.format||(v?.duration_s>=40?'U':v?.duration_s>=22?'O':v?.duration_s?'S':null);
+async function renderGrowth(){
+  const st=settings.growth_start||'2026-12-05',N=+(settings.growth_days||30),day=Math.floor((Date.now()-new Date(st+'T00:00:00+03:00'))/864e5)+1;
+  const [w,v,i]=await Promise.all([sb.from('post_windows').select('*').eq('platform','instagram').order('published_at',{ascending:false}).limit(120),sb.from('viral_posts').select('post_id,ratio'),sb.from('ideas').select('*').order('created_at',{ascending:false}).limit(100)]);
+  const W=w.data||[],vir=Object.fromEntries((v.data||[]).map(x=>[x.post_id,x.ratio])),avg=k=>{const a=W.filter(x=>x[k]!=null);return a.length?a.reduce((s,x)=>s+ +x[k],0)/a.length:null};
+  const pub=posts.filter(p=>p.platform==='instagram'&&p.status==='published'&&new Date(p.published_at)>=new Date(st+'T00:00:00+03:00')).length;
+  $('#gkpi').innerHTML=[['Büyüme günü',day<1?'başlamadı':Math.min(day,N)+' / '+N],['Paylaşılan (dönem)',nf(pub)+' / '+nf(N*3)],['Ort. 72 sa izlenme',nf(Math.round(avg('views_72')||0))],['Ort. izlenme oranı',avg('watch_pct_72')!=null?avg('watch_pct_72').toFixed(1)+'%':'—'],['Paylaş+kaydet',avg('share_save_pct_72')!=null?avg('share_save_pct_72').toFixed(2)+'%':'—'],['Viral (3×)',Object.keys(vir).length]]
+    .map(([k,x])=>`<div><span class="muted">${k}</span><b>${x}</b></div>`).join('');
+  const q=posts.filter(p=>p.platform==='instagram'&&['approved','draft'].includes(p.status)&&p.scheduled_at&&new Date(p.scheduled_at)<Date.now()+30*864e5);
+  const mix=(tg,key,names)=>{const t=JSON.parse(tg||'{}'),c={};q.forEach(p=>{const x=key(p.videos);if(x)c[x]=(c[x]||0)+1});const n=q.length||1;
+    return Object.keys(t).map(k=>`<div class="row" style="gap:8px;margin:3px 0"><span style="width:120px">${names[k]}</span><div style="flex:1;background:var(--soft);border-radius:6px;height:14px;position:relative"><div style="position:absolute;inset:0 auto 0 0;width:${Math.round(100*(c[k]||0)/n)}%;background:#2b4fb3;border-radius:6px"></div><div style="position:absolute;top:-3px;bottom:-3px;left:${t[k]}%;border-left:2px solid #c94f48"></div></div><span class="muted" style="width:110px">${Math.round(100*(c[k]||0)/n)}% / hedef ${t[k]}%</span></div>`).join('')};
+  $('#gmix').innerHTML=`<b>Format</b>${mix(settings.mix_format,fmtOf,FMT)}<b style="display:block;margin-top:8px">Kategori</b>${mix(settings.mix_category,x=>x?.category,CAT)}<div class="muted">Sıradaki ${q.length} gönderi · kırmızı çizgi hedef</div>`;
+  $('#gwin').innerHTML='<tr><th>Video</th><th>Tür</th><th>Paylaşım</th><th>İzl. 24</th><th>İzl. 72</th><th>İzlenme %</th><th>Payl.+Kayıt %</th></tr>'+(W.length?W.map(r=>`<tr><td>${esc(r.title)}${vir[r.post_id]?` <span class="lbl l-published">${vir[r.post_id]}× VİRAL</span>`:''}</td><td>${[r.format||fmtOf(r),r.category].filter(Boolean).join(' · ')}</td><td>${fmt(r.published_at)}</td><td>${nf(r.views_24)}</td><td>${nf(r.views_72)}</td><td>${r.watch_pct_72??'—'}</td><td>${r.share_save_pct_72??'—'}</td></tr>`).join(''):'<tr><td colspan=7 class="muted">Paylaşımdan 24 ve 72 saat sonra otomatik ölçülür.</td></tr>');
+  const I=i.data||[],IS={new:'YENİ',planned:'PLANLANDI',done:'YAPILDI',dropped:'ATILDI'};
+  $('#gideas').innerHTML='<tr><th>Fikir</th><th>Açı</th><th>Tür</th><th>Durum</th><th></th></tr>'+(I.length?I.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.angle)}</td><td>${[x.format,x.category].filter(Boolean).join(' · ')}</td><td>${IS[x.status]}</td><td>${['planned','done','dropped'].filter(s=>s!==x.status).map(s=>`<button class="btn sm" onclick="ideaSet(${x.id},'${s}')">${IS[s]}</button>`).join(' ')}</td></tr>`).join(''):'<tr><td colspan=5 class="muted">Bir video önceki 20 paylaşımın ortalamasının 3 katını geçince 3 yeni açı burada belirir.</td></tr>');
+}
+async function ideaSet(id,status){const {error}=await sb.from('ideas').update({status}).eq('id',id);error?toast(error.message):renderGrowth()}
+
+/* ---------- Planlama ---------- */
+async function renderPlan(){
+  $('#curSlots').textContent=slots().join(' · ');$('#perDay').value=settings.ig_per_day||3;
+  $('#cands').value=JSON.parse(settings.ig_slot_candidates||'[]').join(', ');$('#auto').checked=settings.ig_autoplan!=='false';
+  const {data}=await sb.from('slot_performance').select('*').eq('platform','instagram').order('slot');
+  const mx=Math.max(1,...(data||[]).map(r=>r.avg_views||0));
+  $('#slotbars').innerHTML=data?.length?`<div class="bars">${data.map(r=>`<div style="height:${Math.max(4,(r.avg_views||0)/mx*90)}px" title="${r.slot}: ort. ${nf(r.avg_views)} izlenme"><span>${r.slot}</span></div>`).join('')}</div>`:'<div class="muted">Henüz paylaşım verisi yok.</div>';
+  $('#slots').innerHTML='<tr><th>Saat</th><th>Gönderi</th><th>Ort. izlenme</th><th>Ort. erişim</th><th>Ort. etkileşim</th></tr>'+(data||[]).map(r=>`<tr><td>${r.slot}</td><td>${r.posts}</td><td>${nf(r.avg_views)}</td><td>${nf(r.avg_reach)}</td><td>${nf(r.avg_eng)}</td></tr>`).join('');
+}
+async function saveSettings(){
+  const c=$('#cands').value.split(/[,\s]+/).filter(s=>/^\d{2}:\d{2}$/.test(s));if(c.length<1)return toast('Aday saatleri SS:DD biçiminde yaz');
+  const rows=[{key:'ig_slot_candidates',value:JSON.stringify(c)},{key:'ig_per_day',value:String(Math.max(1,+$('#perDay').value||3))},{key:'ig_autoplan',value:String($('#auto').checked)}];
+  const {error}=await sb.from('settings').upsert(rows);error?toast(error.message):toast('Kaydedildi');load();
+}
+async function doReplan(dry){
+  if(!dry&&!confirm('Sıradaki Instagram gönderileri yeni slotlara göre yeniden dağıtılacak. Devam?'))return;
+  const r=await api({action:'replan',dry,today:$('#rToday').checked});const byId=Object.fromEntries(posts.map(p=>[p.id,p]));
+  $('#replanOut').innerHTML=`<div class="muted">Seçilen slotlar: <b>${r.slots.join(' · ')}</b> · keşif: ${r.explore||'—'} · sıralama: ${r.ranked.join(' > ')}</div>`+
+    (r.moves.length?`<table style="margin-top:6px"><tr><th>Video</th><th>Şimdi</th><th>Yeni</th></tr>${r.moves.map(m=>`<tr><td>${esc(byId[m.id]?.videos?.title)}</td><td>${fmt(m.from)}</td><td>${fmt(m.to)}</td></tr>`).join('')}</table>`:'<div class="muted">Sırada gönderi yok.</div>');
+  if(!dry){toast('Yeniden planlandı');load()}
+}
+
+async function loadLogs(){const {data}=await sb.from('logs').select('*').order('at',{ascending:false}).limit(200);
+  $('#logs').innerHTML='<tr><th>Zaman</th><th>Seviye</th><th>Kaynak</th><th>Mesaj</th></tr>'+(data||[]).map(l=>`<tr><td>${fmt(l.at)}</td><td class="${l.level==='error'?'err':''}">${l.level}</td><td>${esc(l.source)}</td><td>${esc(l.message)}</td></tr>`).join('')}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!=='t-'+b.dataset.t);
+  ({logs:loadLogs,stats:renderStats,plan:renderPlan,growth:renderGrowth,cal:renderCal,studio:stLoad})[b.dataset.t]?.()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});
+// ---- STÜDYO ----
+let stLast=0, stTimer=null; const stUrls={};
+const stTime=d=>new Date(d).toLocaleTimeString('tr-TR',{timeZone:TZ,hour:'2-digit',minute:'2-digit'});
+async function stLoad(){
+  clearTimeout(stTimer);
+  if($('#t-studio').hidden)return;
+  const {data}=await sb.from('studio_messages').select('*').order('id',{ascending:false}).limit(120);
+  const rows=(data||[]).reverse(), C=$('#chat'), atEnd=C.scrollHeight-C.scrollTop-C.clientHeight<60, sig=rows.map(r=>r.id+':'+r.content.length).join();
+  if(sig!==C.dataset.sig){C.dataset.sig=sig;
+    C.innerHTML=rows.map(r=>r.role==='video'?`<div class="msg video"><b>🎬 ${esc(r.content)}</b><video controls playsinline preload="metadata" data-path="${esc(r.meta.storage_path)}"></video><button class="btn sm pri" onclick="stPost('${r.meta.post_id}')">Gönderiyi aç · onayla</button><time>${stTime(r.created_at)}</time></div>`
+      :`<div class="msg ${r.role}">${esc(r.content)}${r.role==='status'?'':`<time>${stTime(r.created_at)}</time>`}</div>`).join('')||'<div class="muted">Henüz mesaj yok. Örn: "sıradaki videoyu yap"</div>';
+    C.querySelectorAll('video[data-path]').forEach(async v=>{const p=v.dataset.path;stUrls[p]??=(await sb.storage.from('videos').createSignedUrl(p,6*3600)).data?.signedUrl;if(stUrls[p])v.src=stUrls[p]+'#t=2.6'});
+    if(atEnd||rows.at(-1)?.id!==stLast)C.scrollTop=C.scrollHeight; stLast=rows.at(-1)?.id||0}
+  const {data:a}=await sb.from('settings').select('value').eq('key','studio_agent').maybeSingle();
+  let ag={};try{ag=JSON.parse(a?.value||'{}')}catch{}
+  const on=ag.seen&&Date.now()-new Date(ag.seen)<70e3, el=$('#agent');
+  el.textContent=on?(ag.busy?'ajan çalışıyor':'ajan hazır'):'ajan kapalı'+(ag.seen?' · son '+fmt(ag.seen):'');el.className='lbl '+(on?'l-approved':'l-failed');
+  stTimer=setTimeout(stLoad,document.hidden?15000:3000);
+}
+async function stSend(t){
+  const m=(t??$('#stm').value).trim(); if(!m)return;
+  const {error}=await sb.from('studio_messages').insert({role:'user',content:m});
+  if(error)return toast(error.message); if(t==null)$('#stm').value=''; stLoad();
+}
+async function stPost(id){if(!posts.find(x=>x.id===id))await load();openD(id)}
+document.addEventListener('keydown',e=>{if(e.target.id==='stm'&&e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();stSend()}});
+async function start(){$('#login').hidden=true;$('#app').hidden=false;await loadPrj();await load();loadTT().then(()=>{});setInterval(()=>{if(!$('#drawer').classList.contains('open'))load()},60000)}
+sb.auth.getSession().then(({data})=>data.session?start():$('#login').hidden=false);
+</script>
+</body>
+</html>
