@@ -94,6 +94,36 @@ th{font-weight:600;background:var(--soft);font-size:13px;cursor:default}th[data-
   #login{margin:8vh 16px}
   .card{padding:12px}
 }
+
+/* ---- Admin düzeni: sol menü ---- */
+[hidden]{display:none!important}
+#app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+#app>header{position:sticky;top:0;height:100vh;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:10px;padding:18px 14px;border-bottom:0;background:var(--navy);color:#fff;overflow-y:auto;z-index:30}
+#app .brand{font-weight:800;font-size:19px;letter-spacing:.3px;padding:2px 8px 10px;display:flex;align-items:center;gap:9px;color:#fff}
+#app .brand i{font-style:normal;width:30px;height:30px;border-radius:9px;background:#fff;color:var(--navy);display:grid;place-items:center;font-size:15px}
+#app .navlbl{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:#8ea0c8;padding:10px 8px 2px}
+#app .prjrow{display:flex;gap:6px}#app .prjrow select{flex:1;min-width:0}
+#app>header nav{flex-direction:column;gap:2px;width:auto;overflow:visible;order:0}
+#app>header nav button{background:transparent;border:0;color:#c9d3ea;text-align:left;padding:10px 12px;border-radius:9px;display:flex;gap:11px;align-items:center;font-size:14.5px}
+#app>header nav button:hover{background:rgba(255,255,255,.09);color:#fff}
+#app>header nav button.on{background:#fff;color:var(--navy);font-weight:650}
+#app>header nav button span.ic{width:20px;text-align:center}
+#app>header .sp{flex:1}
+#app>header #acct{display:block;color:#9fb0d6;font-size:12px;padding:0 8px;white-space:normal}
+#app>header .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.25);text-align:left}
+#app>header .btn:hover{background:rgba(255,255,255,.09)}
+#app>main{max-width:none;margin:0;padding:0 28px 28px;min-width:0}
+#app .pagehead{position:sticky;top:0;z-index:6;background:#fff;display:flex;align-items:center;gap:12px;padding:16px 0 12px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+#app .pagehead h1{margin:0;font-size:21px}
+#menuBtn{display:none}#scrim{display:none}
+@media(max-width:860px){
+  #app{grid-template-columns:1fr}
+  #app>header{position:fixed;left:0;top:0;width:264px;transform:translateX(-100%);transition:transform .2s ease;box-shadow:0 0 30px rgba(0,0,0,.25)}
+  #app.menu>header{transform:none}
+  #app.menu #scrim{display:block;position:fixed;inset:0;background:rgba(10,20,40,.4);z-index:25}
+  #menuBtn{display:inline-block}
+  #app>main{padding:0 12px 20px}
+}
 </style>
 </head>
 <body>
@@ -103,12 +133,14 @@ th{font-weight:600;background:var(--soft);font-size:13px;cursor:default}th[data-
   <button class="btn pri" onclick="login()">Giriş</button><div id="lerr" class="err"></div>
 </div>
 <div id="app" hidden>
-<header><select id="prj" title="Proje" onchange="setPrj(this.value)" style="font-weight:700;font-size:15px;border-width:2px"></select><button class="btn sm" onclick="newPrj()" title="Yeni proje">＋</button>
-  <nav><button data-t="studio">Stüdyo</button><button data-t="posts" class="on">Gönderiler</button><button data-t="cal">Takvim</button><button data-t="stats">Performans</button><button data-t="growth">Büyüme</button><button data-t="plan">Planlama</button><button data-t="logs">Loglar</button></nav>
+<header><div class="brand"><i>MD</i>MinikDünya Stüdyo</div><div class="navlbl">Proje</div><div class="prjrow"><select id="prj" title="Proje" onchange="setPrj(this.value)" style="font-weight:700;font-size:15px"></select><button class="btn sm" onclick="newPrj()" title="Yeni proje">＋</button></div><div class="navlbl">Menü</div>
+  <nav><button data-t="studio"><span class="ic">💬</span><span class="lbl">Stüdyo</span></button><button data-t="posts" class="on"><span class="ic">🎬</span><span class="lbl">Gönderiler</span></button><button data-t="cal"><span class="ic">📅</span><span class="lbl">Takvim</span></button><button data-t="stats"><span class="ic">📈</span><span class="lbl">Performans</span></button><button data-t="growth"><span class="ic">🚀</span><span class="lbl">Büyüme</span></button><button data-t="plan"><span class="ic">🗓️</span><span class="lbl">Planlama</span></button><button data-t="logs"><span class="ic">📜</span><span class="lbl">Loglar</span></button></nav>
   <span class="sp"></span><span id="acct" class="muted"></span>
   <button class="btn sm" onclick="connect('tt_auth_url')">TikTok bağla</button><button class="btn sm" onclick="sb.auth.signOut().then(()=>location.reload())">Çıkış</button>
 </header>
+<div id="scrim" onclick="document.getElementById('app').classList.remove('menu')"></div>
 <main>
+  <div class="pagehead"><button id="menuBtn" class="btn sm" onclick="document.getElementById('app').classList.toggle('menu')">☰</button><h1 id="ptitle">Gönderiler</h1></div>
   <!-- GÖNDERİLER -->
   <section id="t-posts">
     <div class="bar" id="chips"></div>
@@ -487,6 +519,7 @@ async function stSend(t){
 async function stPost(id){if(!posts.find(x=>x.id===id))await load();openD(id)}
 document.addEventListener('keydown',e=>{if(e.target.id==='stm'&&e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();stSend()}});
 async function start(){$('#login').hidden=true;$('#app').hidden=false;await loadPrj();await load();loadTT().then(()=>{});setInterval(()=>{if(!$('#drawer').classList.contains('open'))load()},60000)}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.getElementById('ptitle').textContent=b.querySelector('.lbl').textContent;document.getElementById('app').classList.remove('menu')}));
 sb.auth.getSession().then(({data})=>data.session?start():$('#login').hidden=false);
 </script>
 </body>
